@@ -15,7 +15,7 @@ MATLAB, Simulink, ThingSpeak (`thingSpeakWrite`), CSV datasets.
 ## System Architecture
 1. `wind_turbine_analysis.m` loads `sample_motor_dataset.csv` (time, voltage, current, RPM, power) and produces the core plots.
 2. `multi_turbine_simulation.m` models four turbines with different characteristics and aggregates their output.
-3. `advanced_analysis.m` (file `advanced_analysis_multiturbine.m`) runs four scenarios: different sizes, different wind speeds, balanced, worst case.
+3. `advanced_analysis_multiturbine.m` runs four scenarios: different sizes, different wind speeds, balanced, worst case.
 4. `simulink/wind_farm_demo.slx` is the Simulink model of the farm.
 5. `thingspeak_upload.m` writes four turbine powers, the total and a stability value to six ThingSpeak fields every 16 seconds.
 
