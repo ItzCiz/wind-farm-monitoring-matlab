@@ -1,0 +1,15 @@
+# Normalise text files; never touch binary files
+* text=auto
+*.m    text diff=matlab eol=lf
+*.md   text eol=lf
+*.csv  text eol=lf
+*.yml  text eol=lf
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.slx  binary
+*.mlx  binary
+*.mat  binary
+*.docx binary
+*.pptx binary

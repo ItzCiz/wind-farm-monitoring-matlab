@@ -1,0 +1,19 @@
+# --- Office documents ---
+documentation/*.docx
+documentation/*.pptx
+~$*
+
+# --- MATLAB / Simulink generated files ---
+*.asv
+*.autosave
+*.slxc
+*.mex*
+slprj/
+codegen/
+*.mat
+
+# --- OS clutter ---
+Thumbs.db
+desktop.ini
+.DS_Store
+*.lnk
