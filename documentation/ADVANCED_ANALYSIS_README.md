@@ -40,7 +40,7 @@ Then it generates **3 professional comparison graphs** ready for your blog/repor
 ## What to Do With the Results
 
 ### **For Your Blog (Week 4 post):**
-1. Use the blog post I wrote: `blog_post_week4_advanced_analysis_multiturbine.md`
+1. Use the blog post I wrote: `blog_post_week4_advanced_analysis.md`
 2. Insert the 3 graphs where marked
 3. Copy the statistical results from MATLAB console
 4. Publish
