@@ -49,7 +49,7 @@ end
 
 %% 3. Upload settings
 window      = 10;                          % samples in the rolling fluctuation window
-max_rows    = min(height(results), 100);   % keep runs short (~35 min for 100 rows)
+max_rows    = min(height(results), 100);   % 61 rows by default -> about 20 minutes
 interval_s  = 20;                          % seconds between writes (free tier minimum is 15)
 max_retries = 2;
 

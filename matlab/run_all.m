@@ -8,7 +8,7 @@ function run_all()
 %   2. multi_turbine_simulation        four-turbine farm on one DC bus
 %   3. advanced_analysis_multiturbine  four-scenario comparison
 %
-%   thingspeak_upload is NOT run here: it needs credentials and takes ~35 min.
+%   thingspeak_upload is NOT run here: it needs credentials and takes ~20 min.
 
     here    = fileparts(mfilename('fullpath'));
     scripts = {'wind_turbine_analysis', 'multi_turbine_simulation', 'advanced_analysis_multiturbine'};

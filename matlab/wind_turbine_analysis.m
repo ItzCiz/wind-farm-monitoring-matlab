@@ -89,7 +89,9 @@ save_figure(fig3, cfg.path.images, 'plot3_voltage_vs_current.png');
 % the dataset satisfies P = V * I, that expression equals I / 0.8 A - i.e. the
 % share of the generator's rated current in use, not an energy efficiency.
 % (True efficiency needs wind speed, which this dataset does not contain.)
-% A few samples read just above 100% because the CSV values are rounded.
+% The old formula gave 7 values slightly above 100% because P and V*I are
+% rounded separately in the CSV; I / 0.8 A does not. Current is pinned at the
+% 0.8 A rating in 20 of the 61 samples (see datasets/README.md).
 I_rated     = cfg.dataset.I_rated;
 utilisation = 100 * current / I_rated;
 mean_util   = mean(utilisation);
@@ -118,7 +120,8 @@ end
 energy_J = trapz(time, power);
 fprintf('\nEnergy over %.0f-%.0f s: %.2f J (trapezoidal integration)\n', time(1), time(end), energy_J);
 fprintf('Pearson r (RPM vs power): %.3f\n', r);
-fprintf('Samples above rated current (rounding): %d\n\n', sum(utilisation > 100));
+fprintf('Samples at the %.1f A current rating: %d of %d\n\n', I_rated, ...
+    sum(abs(current - I_rated) < 1e-9), numel(current));
 
 %% 7. Save processed data
 output_table = table(time, voltage, current, rpm, power, utilisation, ...

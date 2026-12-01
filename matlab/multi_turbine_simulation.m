@@ -122,14 +122,17 @@ fprintf('  Energy:       %.1f J over %g s (trapezoidal)\n\n', m.energy_J, t(end)
 fprintf('=== RESEARCH PROBLEMS ===\n\n');
 fprintf('1. Power imbalance between turbines: %.1f%% (coefficient of variation of mean power)\n', ...
     m.imbalance_pct);
+fprintf('   Solution: implement power aggregation and balancing\n\n');
 fprintf('2. Voltage mismatch on the shared bus: %.2f V between highest and lowest turbine\n', ...
     m.voltage_spread_V);
 fprintf('   Grid fluctuation over time: %.1f%% (CV of total power), max ramp %.2f W/s\n', ...
     m.grid_cv_pct, m.max_ramp_Wps);
+fprintf('   Solution: DC-DC converters to standardise each turbine''s voltage\n\n');
 fprintf('3. Conversion efficiency: %.1f%% of wind power became electricity\n', m.efficiency_pct);
 fprintf('   (fixed by the assumptions Cp = %.2f and generator efficiency = %.2f;\n', ...
     cfg.phys.Cp, cfg.phys.eta_gen);
-fprintf('    lower only when a turbine is below the %.1f m/s cut-in speed)\n\n', cfg.phys.v_cutin);
+fprintf('    lower only when a turbine is below the %.1f m/s cut-in speed)\n', cfg.phys.v_cutin);
+fprintf('   Solution: optimise power management algorithms (e.g. maximum power point tracking)\n\n');
 
 %% 9. Save results
 results_table = table(t', 'VariableNames', {'Time_s'});

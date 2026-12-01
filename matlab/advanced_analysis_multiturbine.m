@@ -71,9 +71,10 @@ for k = 1:size(panels, 1)
     xticklabels(ax, names);
     xtickangle(ax, 30);
 end
+eff = [stats.efficiency_pct];
 sgtitle(fig1, sprintf(['Multi-Turbine Scenario Comparison  ' ...
-    '(efficiency %.0f%% in every scenario: set by Cp x generator efficiency)'], ...
-    mean([stats.efficiency_pct], 'omitnan')), 'FontWeight', 'bold');
+    '(efficiency %.1f-%.1f%%, set mainly by Cp x generator efficiency)'], ...
+    min(eff), max(eff)), 'FontWeight', 'bold');
 save_figure(fig1, cfg.path.images, 'scenario_comparison.png');
 
 %% 3. Power vs RPM for every scenario, with the model curve
@@ -134,15 +135,16 @@ gcv  = [stats.grid_cv_pct];
 pmw  = [stats.grid_mean_W];
 [~, most_balanced]  = min(imb);
 [~, least_balanced] = max(imb);
-[~, steadiest]      = min(gcv);
 [~, highest_output] = max(pmw);
 
 fprintf('=== CONCLUSIONS (computed) ===\n\n');
 fprintf('Most balanced turbines:  %s (imbalance %.1f%%)\n', names{most_balanced},  imb(most_balanced));
 fprintf('Least balanced turbines: %s (imbalance %.1f%%)\n', names{least_balanced}, imb(least_balanced));
-fprintf('Steadiest grid output:   %s (CV %.1f%%)\n', names{steadiest}, gcv(steadiest));
 fprintf('Highest grid output:     %s (%.2f W)\n', names{highest_output}, pmw(highest_output));
-fprintf('Grid fluctuation range across scenarios: %.1f%% to %.1f%%\n', min(gcv), max(gcv));
+% No "steadiest scenario" is named: the grid CV differences between scenarios
+% are within run-to-run random variation, so ranking them would be misleading.
+fprintf('Grid fluctuation:        %.1f%% to %.1f%% in all scenarios (differences are\n', min(gcv), max(gcv));
+fprintf('                         within run-to-run variation, so no scenario is ranked)\n');
 fprintf(['Note: matching turbines removes imbalance, but total-power fluctuation is\n' ...
          'driven mainly by the wind itself (all turbines share the same gusts).\n']);
 
