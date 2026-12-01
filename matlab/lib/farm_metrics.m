@@ -18,6 +18,8 @@ function m = farm_metrics(P_elec, P_wind, voltage, dt)
 %     efficiency_pct   - Problem 3: electrical energy out / wind energy available.
 %     grid_mean_W      - Mean total power delivered to the bus [W].
 %     energy_J         - Energy delivered over the run (trapezoidal integration) [J].
+%
+%   Requires MATLAB R2022a or newer.
 
     arguments
         P_elec  double
@@ -34,7 +36,11 @@ function m = farm_metrics(P_elec, P_wind, voltage, dt)
     m.voltage_spread_V = max(mean(voltage, 2)) - min(mean(voltage, 2));
     m.grid_mean_W      = mean(total);
     m.grid_cv_pct      = 100 * safe_ratio(std(total), mean(total));
-    m.max_ramp_Wps     = max(abs(diff(total))) / dt;
+    if numel(total) < 2
+        m.max_ramp_Wps = NaN;                  % a ramp needs at least two samples
+    else
+        m.max_ramp_Wps = max(abs(diff(total))) / dt;
+    end
     m.efficiency_pct   = 100 * safe_ratio(sum(P_elec, 'all'), sum(P_wind, 'all'));
     m.energy_J         = trapz(total) * dt;
 end

@@ -37,8 +37,9 @@ t      = cfg.wind.t;
 v   = wind_profile(v_mean, t, cfg.wind);     % [turbines x time] wind speed
 out = turbine_model(D, TSR, v, cfg.phys);    % power, RPM, voltage, current
 
-% Mean RPM at the mean wind speed (the original project's headline RPM values)
-rpm_nominal = 60 .* v_mean .* TSR ./ (pi .* D);
+% RPM at the mean wind speed (the original project's headline RPM values)
+nominal     = turbine_model(D, TSR, v_mean, cfg.phys);
+rpm_nominal = nominal.rpm;
 for i = 1:num_turbines
     fprintf('%-34s D = %.1f m, TSR = %.1f, wind = %.1f m/s -> RPM = %.1f\n', ...
         farm(i).name, D(i), TSR(i), v_mean(i), rpm_nominal(i));
@@ -51,7 +52,7 @@ m = farm_metrics(out.P_elec, out.P_wind, out.voltage, cfg.wind.dt);
 
 %% 4. Plot individual turbine outputs
 fig1 = new_figure('Individual turbine output', [1200 800]);
-y_max = 1.1 * max(power_turbines, [], 'all');
+y_max = max(1.1 * max(power_turbines, [], 'all'), eps);   % avoid ylim([0 0]) if nothing generates
 for i = 1:num_turbines
     ax = subplot(2, 2, i);
     plot(ax, t, power_turbines(i, :), 'Color', colors(i, :), 'LineWidth', 2);

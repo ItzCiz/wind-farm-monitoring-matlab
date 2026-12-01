@@ -35,19 +35,18 @@ stats         = struct([]);               % per-scenario metrics
 
 %% 1. Simulate every scenario with the same model
 for s = 1:num_scenarios
-    cfg_s = scenarios(s).turbines;        % rows: [D, TSR, v_mean]
-    v     = wind_profile(cfg_s(:, 3), t, cfg.wind);
-    out   = turbine_model(cfg_s(:, 1), cfg_s(:, 2), v, cfg.phys);
+    spec  = scenarios(s).turbines;        % rows: [D, TSR, v_mean]
+    v     = wind_profile(spec(:, 3), t, cfg.wind);
+    out   = turbine_model(spec(:, 1), spec(:, 2), v, cfg.phys);
     out.v = v;
     results{s} = out;
 
     m = farm_metrics(out.P_elec, out.P_wind, out.voltage, cfg.wind.dt);
     if s == 1, stats = m; else, stats(s) = m; end
 
+    nominal = turbine_model(spec(:, 1), spec(:, 2), spec(:, 3), cfg.phys);
     fprintf('Scenario %d - %s\n', s, names{s});
-    fprintf('  RPM range (mean wind):  %.0f - %.0f\n', ...
-        min(60*cfg_s(:,3).*cfg_s(:,2)./(pi*cfg_s(:,1))), ...
-        max(60*cfg_s(:,3).*cfg_s(:,2)./(pi*cfg_s(:,1))));
+    fprintf('  RPM range (mean wind):  %.0f - %.0f\n', min(nominal.rpm), max(nominal.rpm));
     fprintf('  Mean grid power:        %.2f W\n', m.grid_mean_W);
     fprintf('  Power imbalance:        %.1f %%\n', m.imbalance_pct);
     fprintf('  Grid fluctuation (CV):  %.1f %%\n', m.grid_cv_pct);
@@ -82,19 +81,20 @@ save_figure(fig1, cfg.path.images, 'scenario_comparison.png');
 % the model prediction for that turbine as wind speed varies, so the
 % scatter can be read against physics rather than a fitted polynomial.
 fig2 = new_figure('Power vs RPM', [1300 900]);
-turbine_colors = vertcat(cfg.farm.color);
+max_turbines   = max(cellfun(@(x) size(x, 1), {scenarios.turbines}));
+turbine_colors = lines(max_turbines);    % works for any number of turbines
 for s = 1:num_scenarios
     ax = subplot(2, 2, s);
     hold(ax, 'on');
-    out   = results{s};
-    cfg_s = scenarios(s).turbines;
-    for i = 1:size(cfg_s, 1)
+    out  = results{s};
+    spec = scenarios(s).turbines;
+    for i = 1:size(spec, 1)
         scatter(ax, out.rpm(i, :), out.P_elec(i, :), 18, turbine_colors(i, :), 'filled', ...
             'MarkerFaceAlpha', 0.6, 'HandleVisibility', 'off');
         v_curve = linspace(0, max(out.v(i, :)), 100);
-        curve   = turbine_model(cfg_s(i, 1), cfg_s(i, 2), v_curve, cfg.phys);
+        curve   = turbine_model(spec(i, 1), spec(i, 2), v_curve, cfg.phys);
         plot(ax, curve.rpm, curve.P_elec, '--', 'Color', turbine_colors(i, :), 'LineWidth', 1.2, ...
-            'DisplayName', sprintf('T%d: D=%.1f m, v=%.1f m/s', i, cfg_s(i, 1), cfg_s(i, 3)));
+            'DisplayName', sprintf('T%d: D=%.1f m, v=%.1f m/s', i, spec(i, 1), spec(i, 3)));
     end
     style_axes(ax, 'RPM', 'Electrical power (W)', sprintf('Scenario %d: %s', s, names{s}));
     legend(ax, 'Location', 'northwest', 'FontSize', 8);

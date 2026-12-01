@@ -34,7 +34,7 @@ function cfg = project_config()
     % Wind input: mean + slow gust shared by all turbines + random turbulence
     % ---------------------------------------------------------------------
     cfg.wind.t        = 0:1:60; % time vector [s]
-    cfg.wind.dt       = 1;      % sample time [s]
+    cfg.wind.dt       = cfg.wind.t(2) - cfg.wind.t(1);  % sample time [s], derived from t
     cfg.wind.gust_amp = 0.15;   % gust amplitude as a fraction of mean wind
     cfg.wind.gust_T   = 60;     % gust period [s]
     cfg.wind.TI       = 0.10;   % turbulence intensity (std / mean)
