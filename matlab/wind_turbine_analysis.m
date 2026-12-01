@@ -1,177 +1,129 @@
-%% Wind Turbine Data Analysis - Main Script
-% Author: Muhammad Cezanne Niyaz
-% Date: February 2026
-% Description: Analyzes simulated wind turbine dataset and generates plots
+%% Single-Turbine Dataset Analysis
+% Author:  Muhammad Cezanne Niyaz
+% Created: February 2026 (final-year project) - revised December 2026 (portfolio audit)
+%
+% Purpose
+%   Loads the synthetic single-turbine dataset (time, voltage, current, RPM,
+%   power), checks it, plots the main relationships and prints statistics.
+%   See datasets/README.md for what this dataset is and its known limitations.
+%
+% Inputs   datasets/sample_motor_dataset.csv
+% Outputs  images/plot1_time_series.png
+%          images/plot2_rpm_vs_power.png
+%          images/plot3_voltage_vs_current.png
+%          images/plot4_current_utilisation.png
+%          results/processed_data.csv
+%
+% Requires MATLAB R2022a or newer.
 
-clear all;
-close all;
-clc;
+clear; close all; clc;
+addpath(fullfile(fileparts(mfilename('fullpath')), 'lib'));
+cfg = setup_paths();
 
-%% 1. Load the Dataset
-fprintf('Loading dataset...\n');
-data = readtable('sample_motor_dataset.csv');
+%% 1. Load and validate the dataset
+data_file = fullfile(cfg.path.datasets, cfg.dataset.file);
+fprintf('Loading dataset: %s\n', data_file);
+data = validate_dataset(readtable(data_file));
 
-% Extract columns
-if ismember('Time_s', data.Properties.VariableNames)
-    time = data.Time_s;
-    voltage = data.Voltage_V;
-    current = data.Current_A;
-    rpm = data.RPM;
-    power = data.Power_W;
-else
-    time = data.Time;
-    voltage = data.Voltage;
-    current = data.Current;
-    rpm = data.RPM;
-    power = data.Power;
+time    = data.Time_s;
+voltage = data.Voltage_V;
+current = data.Current_A;
+rpm     = data.RPM;
+power   = data.Power_W;
+
+fprintf('Dataset loaded: %d samples\n', height(data));
+fprintf('Time range:    %.1f to %.1f s\n',  min(time),    max(time));
+fprintf('Voltage range: %.2f to %.2f V\n',  min(voltage), max(voltage));
+fprintf('Current range: %.3f to %.3f A\n',  min(current), max(current));
+fprintf('RPM range:     %.1f to %.1f\n',    min(rpm),     max(rpm));
+fprintf('Power range:   %.3f to %.3f W\n\n', min(power),  max(power));
+
+%% 2. Plot 1: voltage, current and power over time
+fig1 = new_figure('Time series', [1200 800]);
+series = {voltage, 'Voltage (V)', 'Voltage vs Time', [0.00 0.45 0.74]; ...
+          current, 'Current (A)', 'Current vs Time', [0.85 0.33 0.10]; ...
+          power,   'Power (W)',   'Power vs Time',   [0.47 0.67 0.19]};
+for k = 1:3
+    ax = subplot(3, 1, k);
+    plot(ax, time, series{k, 1}, 'Color', series{k, 4}, 'LineWidth', 2);
+    style_axes(ax, 'Time (s)', series{k, 2}, series{k, 3});
+    xlim(ax, [time(1) time(end)]);
 end
+sgtitle(fig1, 'Wind Turbine Performance Over Time', 'FontWeight', 'bold');
+save_figure(fig1, cfg.path.images, 'plot1_time_series.png');
 
-fprintf('Dataset loaded successfully!\n');
-fprintf('Total data points: %d\n', length(time));
-fprintf('Time range: %.1f to %.1f seconds\n', min(time), max(time));
-fprintf('Voltage range: %.2f to %.2f V\n', min(voltage), max(voltage));
-fprintf('Current range: %.3f to %.3f A\n', min(current), max(current));
-fprintf('RPM range: %.1f to %.1f RPM\n', min(rpm), max(rpm));
-fprintf('Power range: %.3f to %.3f W\n\n', min(power), max(power));
+%% 3. Plot 2: power vs RPM
+fig2 = new_figure('Power vs RPM', [850 600]);
+ax = axes(fig2);
+scatter(ax, rpm, power, 50, 'filled', 'MarkerFaceColor', [0.00 0.45 0.74], 'DisplayName', 'Data points');
+hold(ax, 'on');
 
-%% 2. Plot 1: Voltage, Current, and Power vs Time
-figure(1);
-set(gcf, 'Position', [100, 100, 1200, 800]);
+p         = polyfit(rpm, power, 2);                 % 2nd-order trend line
+rpm_fit   = linspace(min(rpm), max(rpm), 100);
+plot(ax, rpm_fit, polyval(p, rpm_fit), 'r-', 'LineWidth', 2, 'DisplayName', 'Quadratic fit');
 
-% Voltage subplot
-subplot(3,1,1);
-plot(time, voltage, 'b-', 'LineWidth', 2);
-grid on;
-xlabel('Time (s)', 'FontSize', 12, 'FontWeight', 'bold');
-ylabel('Voltage (V)', 'FontSize', 12, 'FontWeight', 'bold');
-title('Voltage vs Time', 'FontSize', 14, 'FontWeight', 'bold');
-ylim([0 12]);
+R        = corrcoef(rpm, power);
+r        = R(1, 2);
+residual = power - polyval(p, rpm);
+r2_fit   = 1 - sum(residual.^2) / sum((power - mean(power)).^2);
 
-% Current subplot
-subplot(3,1,2);
-plot(time, current, 'r-', 'LineWidth', 2);
-grid on;
-xlabel('Time (s)', 'FontSize', 12, 'FontWeight', 'bold');
-ylabel('Current (A)', 'FontSize', 12, 'FontWeight', 'bold');
-title('Current vs Time', 'FontSize', 14, 'FontWeight', 'bold');
-ylim([0 0.8]);
+style_axes(ax, 'RPM', 'Power (W)', 'Power vs RPM');
+legend(ax, 'Location', 'northwest');
+text(ax, 0.98, 0.04, sprintf('Pearson r = %.3f\nQuadratic fit R^2 = %.3f', r, r2_fit), ...
+    'Units', 'normalized', 'HorizontalAlignment', 'right', 'VerticalAlignment', 'bottom', ...
+    'Color', 'k', 'FontSize', 11, 'BackgroundColor', 'w', 'EdgeColor', [0.6 0.6 0.6]);
+save_figure(fig2, cfg.path.images, 'plot2_rpm_vs_power.png');
 
-% Power subplot
-subplot(3,1,3);
-plot(time, power, 'g-', 'LineWidth', 2);
-grid on;
-xlabel('Time (s)', 'FontSize', 12, 'FontWeight', 'bold');
-ylabel('Power (W)', 'FontSize', 12, 'FontWeight', 'bold');
-title('Power vs Time', 'FontSize', 14, 'FontWeight', 'bold');
-ylim([0 5]);
+%% 4. Plot 3: current vs voltage, coloured by power
+fig3 = new_figure('Current vs voltage', [850 600]);
+ax = axes(fig3);
+scatter(ax, voltage, current, 50, power, 'filled');
+colormap(ax, parula);
+cb = colorbar(ax);
+cb.Label.String = 'Power (W)';
+style_axes(ax, 'Voltage (V)', 'Current (A)', 'Current vs Voltage (coloured by power)');
+save_figure(fig3, cfg.path.images, 'plot3_voltage_vs_current.png');
 
-sgtitle('Wind Turbine Performance Over Time', 'FontSize', 16, 'FontWeight', 'bold');
+%% 5. Plot 4: current utilisation
+% Previously labelled "efficiency" and computed as P / (V * 0.8 A). Because
+% the dataset satisfies P = V * I, that expression equals I / 0.8 A - i.e. the
+% share of the generator's rated current in use, not an energy efficiency.
+% (True efficiency needs wind speed, which this dataset does not contain.)
+% A few samples read just above 100% because the CSV values are rounded.
+I_rated     = cfg.dataset.I_rated;
+utilisation = 100 * current / I_rated;
+mean_util   = mean(utilisation);
 
-% Save figure
-saveas(gcf, 'plot1_time_series.png');
-fprintf('Plot 1 saved: plot1_time_series.png\n');
+fig4 = new_figure('Current utilisation', [850 600]);
+ax = axes(fig4);
+plot(ax, time, utilisation, 'LineWidth', 2, 'Color', [0.00 0.45 0.74], 'DisplayName', 'Current utilisation');
+hold(ax, 'on');
+yline(ax, mean_util, 'r--', 'LineWidth', 2, 'DisplayName', sprintf('Mean = %.1f%%', mean_util));
+yline(ax, 100, 'k:', 'LineWidth', 1, 'DisplayName', 'Rated current');
+style_axes(ax, 'Time (s)', sprintf('Current utilisation (%% of %.1f A rating)', I_rated), ...
+    'Current Utilisation Over Time');
+ylim(ax, [0 max(105, ceil(max(utilisation)))]);
+legend(ax, 'Location', 'best');
+save_figure(fig4, cfg.path.images, 'plot4_current_utilisation.png');
 
-%% 3. Plot 2: RPM vs Power
-figure(2);
-set(gcf, 'Position', [100, 100, 800, 600]);
-
-scatter(rpm, power, 50, 'filled', 'MarkerFaceColor', [0.2 0.6 0.8]);
-hold on;
-
-% Add trend line
-p = polyfit(rpm, power, 2); % 2nd order polynomial fit
-rpm_fit = linspace(min(rpm), max(rpm), 100);
-power_fit = polyval(p, rpm_fit);
-plot(rpm_fit, power_fit, 'r-', 'LineWidth', 2);
-
-grid on;
-xlabel('RPM', 'FontSize', 12, 'FontWeight', 'bold');
-ylabel('Power (W)', 'FontSize', 12, 'FontWeight', 'bold');
-title('Power vs RPM', 'FontSize', 14, 'FontWeight', 'bold');
-legend('Data Points', 'Polynomial Fit', 'Location', 'northwest');
-
-% Add correlation coefficient
-R = corrcoef(rpm, power);
-text(min(rpm)+50, max(power)-0.3, sprintf('R = %.3f', R(1,2)), ...
-    'FontSize', 11, 'BackgroundColor', 'white');
-
-saveas(gcf, 'plot2_rpm_vs_power.png');
-fprintf('Plot 2 saved: plot2_rpm_vs_power.png\n');
-
-%% 4. Plot 3: Voltage vs Current
-figure(3);
-set(gcf, 'Position', [100, 100, 800, 600]);
-
-scatter(voltage, current, 50, power, 'filled');
-colorbar;
-colormap('jet');
-
-grid on;
-xlabel('Voltage (V)', 'FontSize', 12, 'FontWeight', 'bold');
-ylabel('Current (A)', 'FontSize', 12, 'FontWeight', 'bold');
-title('Current vs Voltage (colored by Power)', 'FontSize', 14, 'FontWeight', 'bold');
-clim([0 5]);
-
-saveas(gcf, 'plot3_voltage_vs_current.png');
-fprintf('Plot 3 saved: plot3_voltage_vs_current.png\n');
-
-%% 5. Plot 4: Efficiency Analysis
-figure(4);
-set(gcf, 'Position', [100, 100, 800, 600]);
-
-% Calculate theoretical maximum power (V * I_max)
-power_max_theoretical = voltage * 0.8; % Max current is 0.8A
-efficiency = (power ./ power_max_theoretical) * 100;
-
-plot(time, efficiency, 'b-', 'LineWidth', 2);
-grid on;
-xlabel('Time (s)', 'FontSize', 12, 'FontWeight', 'bold');
-ylabel('Efficiency (%)', 'FontSize', 12, 'FontWeight', 'bold');
-title('System Efficiency Over Time', 'FontSize', 14, 'FontWeight', 'bold');
-ylim([0 100]);
-
-% Add mean efficiency line
-mean_eff = mean(efficiency);
-hold on;
-yline(mean_eff, 'r--', 'LineWidth', 2);
-legend('Efficiency', sprintf('Mean = %.1f%%', mean_eff), 'Location', 'best');
-
-saveas(gcf, 'plot4_efficiency.png');
-fprintf('Plot 4 saved: plot4_efficiency.png\n');
-
-%% 6. Statistical Summary
+%% 6. Statistical summary
 fprintf('\n=== STATISTICAL SUMMARY ===\n\n');
-
-fprintf('Voltage Statistics:\n');
-fprintf('  Mean: %.2f V\n', mean(voltage));
-fprintf('  Std Dev: %.2f V\n', std(voltage));
-fprintf('  Min: %.2f V, Max: %.2f V\n\n', min(voltage), max(voltage));
-
-fprintf('Current Statistics:\n');
-fprintf('  Mean: %.3f A\n', mean(current));
-fprintf('  Std Dev: %.3f A\n', std(current));
-fprintf('  Min: %.3f A, Max: %.3f A\n\n', min(current), max(current));
-
-fprintf('RPM Statistics:\n');
-fprintf('  Mean: %.1f RPM\n', mean(rpm));
-fprintf('  Std Dev: %.1f RPM\n', std(rpm));
-fprintf('  Min: %.1f RPM, Max: %.1f RPM\n\n', min(rpm), max(rpm));
-
-fprintf('Power Statistics:\n');
-fprintf('  Mean: %.3f W\n', mean(power));
-fprintf('  Std Dev: %.3f W\n', std(power));
-fprintf('  Min: %.3f W, Max: %.3f W\n', min(power), max(power));
-fprintf('  Total Energy: %.3f J (over 60s)\n\n', sum(power) * 1); % 1 second intervals
-
-fprintf('Efficiency Statistics:\n');
-fprintf('  Mean: %.2f%%\n', mean(efficiency));
-fprintf('  Std Dev: %.2f%%\n', std(efficiency));
-fprintf('  Min: %.2f%%, Max: %.2f%%\n\n', min(efficiency), max(efficiency));
+summary_rows = {'Voltage (V)', voltage; 'Current (A)', current; 'RPM', rpm; ...
+                'Power (W)', power; 'Current utilisation (%)', utilisation};
+for k = 1:size(summary_rows, 1)
+    x = summary_rows{k, 2};
+    fprintf('%s:\n  Mean %.3f | Std %.3f | Min %.3f | Max %.3f\n', ...
+        summary_rows{k, 1}, mean(x), std(x), min(x), max(x));
+end
+energy_J = trapz(time, power);
+fprintf('\nEnergy over %.0f-%.0f s: %.2f J (trapezoidal integration)\n', time(1), time(end), energy_J);
+fprintf('Pearson r (RPM vs power): %.3f\n', r);
+fprintf('Samples above rated current (rounding): %d\n\n', sum(utilisation > 100));
 
 %% 7. Save processed data
-output_table = table(time, voltage, current, rpm, power, efficiency, ...
-    'VariableNames', {'Time_s', 'Voltage_V', 'Current_A', 'RPM', 'Power_W', 'Efficiency_pct'});
-writetable(output_table, 'processed_data.csv');
-fprintf('Processed data saved: processed_data.csv\n');
-
-fprintf('\nAnalysis complete!\n');
+output_table = table(time, voltage, current, rpm, power, utilisation, ...
+    'VariableNames', {'Time_s', 'Voltage_V', 'Current_A', 'RPM', 'Power_W', 'CurrentUtilisation_pct'});
+out_file = fullfile(cfg.path.results, 'processed_data.csv');
+writetable(output_table, out_file);
+fprintf('Processed data saved: %s\n', out_file);
+fprintf('\nAnalysis complete.\n');
