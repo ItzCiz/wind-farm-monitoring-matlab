@@ -1,265 +1,144 @@
 %% Multi-Turbine Wind Farm Simulation
-% Author: Muhammad Cezanne Niyaz
-% Date: February 2026
-% Description: Simulates multiple turbines with different characteristics feeding into a single grid
+% Author:  Muhammad Cezanne Niyaz
+% Created: February 2026 (final-year project) - revised December 2026 (portfolio audit)
+%
+% Purpose
+%   Simulates four small wind turbines with different rotor diameters,
+%   tip-speed ratios and mean wind speeds feeding one shared DC bus, and
+%   quantifies the three research problems: power imbalance between
+%   turbines, voltage mismatch on the bus, and conversion efficiency.
+%
+% Inputs   turbine definitions and physics parameters in project_config.m
+% Outputs  images/multi_turbine_individual.png
+%          images/multi_turbine_total.png
+%          images/multi_turbine_stacked.png
+%          results/multi_turbine_results.csv  (time, per-turbine power, total)
+%
+% Model    see lib/turbine_model.m  (P = 0.5*rho*A*v^3 * Cp * eta_gen)
+% Requires MATLAB R2022a or newer.
 
-clear all;
-close all;
-clc;
+clear; close all; clc;
+addpath(fullfile(fileparts(mfilename('fullpath')), 'lib'));
+cfg = setup_paths();
+rng(cfg.seed);                               % reproducible results
 
-%% 1. Define Turbine Parameters
 fprintf('=== MULTI-TURBINE WIND FARM SIMULATION ===\n\n');
 
-% Number of turbines
-num_turbines = 4;
+%% 1. Turbine definitions (from project_config.m)
+farm         = cfg.farm;
+num_turbines = numel(farm);
+D      = [farm.D]';
+TSR    = [farm.TSR]';
+v_mean = [farm.v]';
+colors = vertcat(farm.color);
+t      = cfg.wind.t;
 
-% Turbine specifications (each turbine has different characteristics)
-turbine_specs = struct();
+%% 2. Simulate wind and turbine response
+v   = wind_profile(v_mean, t, cfg.wind);     % [turbines x time] wind speed
+out = turbine_model(D, TSR, v, cfg.phys);    % power, RPM, voltage, current
 
-% Turbine 1: Small turbine, low wind
-turbine_specs(1).name = 'Turbine 1 (Small, Low Wind)';
-turbine_specs(1).diameter = 0.5; % meters
-turbine_specs(1).tsr = 3; % Tip Speed Ratio
-turbine_specs(1).wind_speed = 3; % m/s
-turbine_specs(1).color = [0.2 0.4 0.8];
-
-% Turbine 2: Medium turbine, medium wind
-turbine_specs(2).name = 'Turbine 2 (Medium, Med Wind)';
-turbine_specs(2).diameter = 0.7;
-turbine_specs(2).tsr = 4;
-turbine_specs(2).wind_speed = 4.5;
-turbine_specs(2).color = [0.8 0.4 0.2];
-
-% Turbine 3: Large turbine, high wind
-turbine_specs(3).name = 'Turbine 3 (Large, High Wind)';
-turbine_specs(3).diameter = 0.9;
-turbine_specs(3).tsr = 5;
-turbine_specs(3).wind_speed = 6;
-turbine_specs(3).color = [0.2 0.8 0.4];
-
-% Turbine 4: Medium turbine, variable wind
-turbine_specs(4).name = 'Turbine 4 (Medium, Variable)';
-turbine_specs(4).diameter = 0.6;
-turbine_specs(4).tsr = 3.5;
-turbine_specs(4).wind_speed = 5;
-turbine_specs(4).color = [0.8 0.2 0.8];
-
-%% 2. Calculate RPM for Each Turbine
-% Formula: RPM = (60 × V × TSR) / (π × D)
-
-fprintf('Calculating RPM for each turbine...\n');
+% Mean RPM at the mean wind speed (the original project's headline RPM values)
+rpm_nominal = 60 .* v_mean .* TSR ./ (pi .* D);
 for i = 1:num_turbines
-    V = turbine_specs(i).wind_speed;
-    TSR = turbine_specs(i).tsr;
-    D = turbine_specs(i).diameter;
-    
-    turbine_specs(i).rpm = (60 * V * TSR) / (pi * D);
-    
-    fprintf('%s: RPM = %.1f\n', turbine_specs(i).name, turbine_specs(i).rpm);
+    fprintf('%-34s D = %.1f m, TSR = %.1f, wind = %.1f m/s -> RPM = %.1f\n', ...
+        farm(i).name, D(i), TSR(i), v_mean(i), rpm_nominal(i));
 end
 
-%% 3. Simulate Power Output Over Time
-time = 0:60; % 0 to 60 seconds
-num_samples = length(time);
+%% 3. DC bus aggregation and metrics
+power_turbines = out.P_elec;                 % [W], turbines x time
+total_power    = sum(power_turbines, 1);     % power delivered to the bus at each instant
+m = farm_metrics(out.P_elec, out.P_wind, out.voltage, cfg.wind.dt);
 
-% Initialize power arrays
-power_turbines = zeros(num_turbines, num_samples);
-
-fprintf('\nSimulating power output...\n');
-
+%% 4. Plot individual turbine outputs
+fig1 = new_figure('Individual turbine output', [1200 800]);
+y_max = 1.1 * max(power_turbines, [], 'all');
 for i = 1:num_turbines
-    % Base values scaled by turbine characteristics
-    base_voltage = 4 + (turbine_specs(i).wind_speed / 6) * 8; % 4-12V range
-    base_power = (turbine_specs(i).wind_speed / 6) * 4; % Scale power with wind speed
-    
-    for t = 1:num_samples
-        % Add variation to simulate real wind fluctuations
-        voltage_var = base_voltage + randn() * 0.8;
-        voltage_var = max(2, min(12, voltage_var)); % Clamp to 2-12V
-        
-        % Power varies with wind conditions (sinusoidal + noise)
-        power_factor = 0.8 + 0.4 * sin(t/10) + randn() * 0.15;
-        power_factor = max(0.3, min(1.2, power_factor));
-        
-        % Calculate power for this turbine
-        power_turbines(i, t) = base_power * power_factor;
-        power_turbines(i, t) = max(0.5, min(5, power_turbines(i, t))); % Clamp to 0.5-5W
-    end
+    ax = subplot(2, 2, i);
+    plot(ax, t, power_turbines(i, :), 'Color', colors(i, :), 'LineWidth', 2);
+    style_axes(ax, 'Time (s)', 'Electrical power (W)', farm(i).name);
+    xlim(ax, [t(1) t(end)]);
+    ylim(ax, [0 y_max]);
+    text(ax, 0.02, 0.95, sprintf('Mean: %.2f W\nRPM (mean wind): %.0f', ...
+        m.turbine_mean_W(i), rpm_nominal(i)), 'Units', 'normalized', ...
+        'VerticalAlignment', 'top', 'FontSize', 9, 'BackgroundColor', 'w', 'EdgeColor', [0.6 0.6 0.6]);
 end
+sgtitle(fig1, 'Individual Turbine Power Output', 'FontWeight', 'bold');
+save_figure(fig1, cfg.path.images, 'multi_turbine_individual.png');
 
-%% 4. Calculate Total Grid Power
-total_power = sum(power_turbines, 1);
+%% 5. Plot total farm output
+fig2 = new_figure('Total farm output', [1200 550]);
 
-%% 5. Plot Individual Turbine Outputs
-figure(1);
-set(gcf, 'Position', [100, 100, 1200, 800]);
-set(gcf, 'Color', 'k'); % Set figure background to black
-
+ax = subplot(1, 2, 1);
+hold(ax, 'on');
 for i = 1:num_turbines
-    subplot(2, 2, i);
-    plot(time, power_turbines(i, :), 'Color', turbine_specs(i).color, 'LineWidth', 2);
-    
-    % Set black background and white text
-    set(gca, 'Color', 'k');  % Black background
-    set(gca, 'XColor', 'w'); % White X-axis
-    set(gca, 'YColor', 'w'); % White Y-axis
-    set(gca, 'GridColor', 'w'); % White grid lines
-    set(gca, 'GridAlpha', 0.3); % Make grid slightly transparent
-    
-    grid on;
-    xlabel('Time (s)', 'FontSize', 11, 'FontWeight', 'bold', 'Color', 'w');
-    ylabel('Power (W)', 'FontSize', 11, 'FontWeight', 'bold', 'Color', 'w');
-    title(turbine_specs(i).name, 'FontSize', 12, 'FontWeight', 'bold', 'Color', 'w');
-    xlim([0 60]);
-    ylim([0 6]);
-    
-    % Add statistics
-    mean_power = mean(power_turbines(i, :));
-    text(2, 5.5, sprintf('Mean: %.2f W\nRPM: %.0f', mean_power, turbine_specs(i).rpm), ...
-        'FontSize', 9, 'BackgroundColor', 'black', 'Color', 'white', 'EdgeColor', 'white');
+    plot(ax, t, power_turbines(i, :), 'Color', colors(i, :), 'LineWidth', 1.5, ...
+        'DisplayName', sprintf('Turbine %d', i));
 end
+plot(ax, t, total_power, 'k-', 'LineWidth', 2.5, 'DisplayName', 'Total grid power');
+style_axes(ax, 'Time (s)', 'Electrical power (W)', 'All turbines + total grid power');
+xlim(ax, [t(1) t(end)]);
+legend(ax, 'Location', 'best');
 
-% Set main title to white
-sgtitle('Individual Turbine Power Output', 'FontSize', 14, 'FontWeight', 'bold', 'Color', 'w');
-saveas(gcf, 'multi_turbine_individual.png');
-fprintf('Plot saved: multi_turbine_individual.png\n');
+ax = subplot(1, 2, 2);
+bar(ax, 1:num_turbines, m.turbine_mean_W, 'FaceColor', 'flat', 'CData', colors);
+style_axes(ax, 'Turbine number', 'Average power (W)', 'Average power per turbine');
+xticks(ax, 1:num_turbines);
+% The grid mean is far larger than any single bar, so it is shown in the
+% subtitle rather than as a line that would stretch this axis.
+subtitle(ax, sprintf('Grid mean: %.2f W  |  imbalance: %.1f%%', m.grid_mean_W, m.imbalance_pct));
 
-%% 6. Plot Total Farm Output
-figure(2);
-set(gcf, 'Position', [100, 100, 1200, 600]);
-set(gcf, 'Color', 'k'); % Set figure background to black
+sgtitle(fig2, 'Multi-Turbine Wind Farm Analysis', 'FontWeight', 'bold');
+save_figure(fig2, cfg.path.images, 'multi_turbine_total.png');
 
-% Plot all turbines and total
-subplot(1, 2, 1);
-hold on;
+%% 6. Stacked contribution chart
+fig3 = new_figure('Stacked contribution', [900 600]);
+ax = axes(fig3);
+h = area(ax, t, power_turbines');
 for i = 1:num_turbines
-    plot(time, power_turbines(i, :), 'Color', turbine_specs(i).color, ...
-        'LineWidth', 1.5, 'DisplayName', sprintf('Turbine %d', i));
+    h(i).FaceColor = colors(i, :);           % colormap() has no effect on area plots
 end
-plot(time, total_power, 'w-', 'LineWidth', 3, 'DisplayName', 'Total Grid Power');
+style_axes(ax, 'Time (s)', 'Electrical power (W)', 'Power Contribution by Turbine (Stacked)');
+xlim(ax, [t(1) t(end)]);
+legend(ax, arrayfun(@(i) sprintf('Turbine %d', i), 1:num_turbines, 'UniformOutput', false), ...
+    'Location', 'northwest');
+save_figure(fig3, cfg.path.images, 'multi_turbine_stacked.png');
 
-% Set black background and white text
-set(gca, 'Color', 'k');
-set(gca, 'XColor', 'w');
-set(gca, 'YColor', 'w');
-set(gca, 'GridColor', 'w');
-set(gca, 'GridAlpha', 0.3);
-
-grid on;
-xlabel('Time (s)', 'FontSize', 12, 'FontWeight', 'bold', 'Color', 'w');
-ylabel('Power (W)', 'FontSize', 12, 'FontWeight', 'bold', 'Color', 'w');
-title('All Turbines + Total Grid Power', 'FontSize', 13, 'FontWeight', 'bold', 'Color', 'w');
-xlim([0 60]);
-legend('Location', 'best', 'TextColor', 'w', 'Color', 'k', 'EdgeColor', 'w');
-
-% Bar chart of average power per turbine
-subplot(1, 2, 2);
-mean_powers = mean(power_turbines, 2);
-bar_colors = zeros(num_turbines, 3);
-for i = 1:num_turbines
-    bar_colors(i, :) = turbine_specs(i).color;
-end
-
-bar(1:num_turbines, mean_powers, 'FaceColor', 'flat', 'CData', bar_colors);
-
-% Set black background and white text
-set(gca, 'Color', 'k');
-set(gca, 'XColor', 'w');
-set(gca, 'YColor', 'w');
-set(gca, 'GridColor', 'w');
-set(gca, 'GridAlpha', 0.3);
-
-grid on;
-xlabel('Turbine Number', 'FontSize', 12, 'FontWeight', 'bold', 'Color', 'w');
-ylabel('Average Power (W)', 'FontSize', 12, 'FontWeight', 'bold', 'Color', 'w');
-title('Average Power per Turbine', 'FontSize', 13, 'FontWeight', 'bold', 'Color', 'w');
-xticks(1:num_turbines);
-
-% Add total power text
-hold on;
-yline(mean(total_power), 'r--', 'LineWidth', 2);
-text(1.5, mean(total_power) + 0.3, sprintf('Grid Mean: %.2f W', mean(total_power)), ...
-    'FontSize', 11, 'FontWeight', 'bold', 'Color', 'r');
-
-sgtitle('Multi-Turbine Wind Farm Analysis', 'FontSize', 15, 'FontWeight', 'bold', 'Color', 'w');
-saveas(gcf, 'multi_turbine_total.png');
-fprintf('Plot saved: multi_turbine_total.png\n');
-
-%% 7. Power Distribution Analysis
-figure(3);
-set(gcf, 'Position', [100, 100, 800, 600]);
-set(gcf, 'Color', 'k'); % Set figure background to black
-
-% Create stacked area chart
-area(time, power_turbines');
-colormap(bar_colors);
-
-% Set black background and white text
-set(gca, 'Color', 'k');
-set(gca, 'XColor', 'w');
-set(gca, 'YColor', 'w');
-set(gca, 'GridColor', 'w');
-set(gca, 'GridAlpha', 0.3);
-
-grid on;
-xlabel('Time (s)', 'FontSize', 12, 'FontWeight', 'bold', 'Color', 'w');
-ylabel('Power (W)', 'FontSize', 12, 'FontWeight', 'bold', 'Color', 'w');
-title('Power Contribution by Turbine (Stacked)', 'FontSize', 14, 'FontWeight', 'bold', 'Color', 'w');
-xlim([0 60]);
-legend(arrayfun(@(i) sprintf('Turbine %d', i), 1:num_turbines, 'UniformOutput', false), ...
-    'Location', 'northwest', 'TextColor', 'w', 'Color', 'k', 'EdgeColor', 'w');
-
-saveas(gcf, 'multi_turbine_stacked.png');
-fprintf('Plot saved: multi_turbine_stacked.png\n');
-
-%% 8. Statistical Summary
+%% 7. Statistical summary
 fprintf('\n=== MULTI-TURBINE STATISTICS ===\n\n');
-
 for i = 1:num_turbines
-    fprintf('%s:\n', turbine_specs(i).name);
-    fprintf('  RPM: %.1f\n', turbine_specs(i).rpm);
-    fprintf('  Mean Power: %.3f W\n', mean(power_turbines(i, :)));
-    fprintf('  Std Dev: %.3f W\n', std(power_turbines(i, :)));
-    fprintf('  Peak Power: %.3f W\n\n', max(power_turbines(i, :)));
+    fprintf('%s:\n', farm(i).name);
+    fprintf('  Mean power:   %.3f W\n', m.turbine_mean_W(i));
+    fprintf('  Std dev:      %.3f W\n', std(power_turbines(i, :)));
+    fprintf('  Peak power:   %.3f W\n', max(power_turbines(i, :)));
+    fprintf('  Mean voltage: %.2f V\n\n', mean(out.voltage(i, :)));
 end
 
-fprintf('Total Grid Output:\n');
-fprintf('  Mean Power: %.3f W\n', mean(total_power));
-fprintf('  Std Dev: %.3f W\n', std(total_power));
-fprintf('  Peak Power: %.3f W\n', max(total_power));
-fprintf('  Total Energy: %.3f J (over 60s)\n\n', sum(total_power) * 1);
+fprintf('Total grid output:\n');
+fprintf('  Mean power:   %.3f W\n', m.grid_mean_W);
+fprintf('  Peak power:   %.3f W\n', max(total_power));
+fprintf('  Energy:       %.1f J over %g s (trapezoidal)\n\n', m.energy_J, t(end) - t(1));
 
-%% 9. Identify Problems
-fprintf('=== IDENTIFIED PROBLEMS ===\n\n');
+%% 8. Research problems, quantified
+fprintf('=== RESEARCH PROBLEMS ===\n\n');
+fprintf('1. Power imbalance between turbines: %.1f%% (coefficient of variation of mean power)\n', ...
+    m.imbalance_pct);
+fprintf('2. Voltage mismatch on the shared bus: %.2f V between highest and lowest turbine\n', ...
+    m.voltage_spread_V);
+fprintf('   Grid fluctuation over time: %.1f%% (CV of total power), max ramp %.2f W/s\n', ...
+    m.grid_cv_pct, m.max_ramp_Wps);
+fprintf('3. Conversion efficiency: %.1f%% of wind power became electricity\n', m.efficiency_pct);
+fprintf('   (fixed by the assumptions Cp = %.2f and generator efficiency = %.2f;\n', ...
+    cfg.phys.Cp, cfg.phys.eta_gen);
+fprintf('    lower only when a turbine is below the %.1f m/s cut-in speed)\n\n', cfg.phys.v_cutin);
 
-% Problem 1: Power Discrepancy
-power_range = max(mean_powers) - min(mean_powers);
-fprintf('1. Power Discrepancy:\n');
-fprintf('   Range: %.3f W (%.1f%% variation)\n', ...
-    power_range, (power_range / mean(mean_powers)) * 100);
-fprintf('   Solution: Implement power aggregation and balancing\n\n');
-
-% Problem 2: Voltage Instability (simulated)
-fprintf('2. Voltage Instability:\n');
-fprintf('   Different turbines produce different voltages\n');
-fprintf('   Solution: DC-DC converters to standardize voltage\n\n');
-
-% Problem 3: Efficiency
-total_theoretical = sum(mean_powers) * 1.2; % Could be 20% better
-actual_efficiency = (mean(total_power) / total_theoretical) * 100;
-fprintf('3. System Efficiency:\n');
-fprintf('   Current: %.1f%%\n', actual_efficiency);
-fprintf('   Solution: Optimize power management algorithms\n\n');
-
-%% 10. Save Results
-results_table = table();
-results_table.Time_s = time';
+%% 9. Save results
+results_table = table(t', 'VariableNames', {'Time_s'});
 for i = 1:num_turbines
     results_table.(sprintf('Turbine%d_W', i)) = power_turbines(i, :)';
 end
 results_table.Total_Power_W = total_power';
 
-writetable(results_table, 'multi_turbine_results.csv');
-fprintf('Results saved: multi_turbine_results.csv\n');
-
-fprintf('\nMulti-turbine analysis complete!\n');
+results_file = fullfile(cfg.path.results, 'multi_turbine_results.csv');
+writetable(results_table, results_file);
+fprintf('Results saved: %s\n', results_file);
+fprintf('\nMulti-turbine analysis complete.\n');
