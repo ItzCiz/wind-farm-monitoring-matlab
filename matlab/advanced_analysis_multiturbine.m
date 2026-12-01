@@ -83,8 +83,9 @@ save_figure(fig1, cfg.path.images, 'scenario_comparison.png');
 fig2 = new_figure('Power vs RPM', [1300 900]);
 max_turbines   = max(cellfun(@(x) size(x, 1), {scenarios.turbines}));
 turbine_colors = lines(max_turbines);    % works for any number of turbines
+grid_rows = ceil(num_scenarios / 2);      % 2 columns, as many rows as needed
 for s = 1:num_scenarios
-    ax = subplot(2, 2, s);
+    ax = subplot(grid_rows, 2, s);
     hold(ax, 'on');
     out  = results{s};
     spec = scenarios(s).turbines;

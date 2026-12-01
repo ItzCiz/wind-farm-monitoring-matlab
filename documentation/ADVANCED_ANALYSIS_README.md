@@ -1,112 +1,62 @@
-# Advanced Analysis - Week 4-6
+# Advanced Scenario Analysis — `advanced_analysis_multiturbine.m`
 
-## What This Does
+> **History note.** This file was first written in weeks 4–6 of the project for the
+> original script, which used a "stability score (0–100)" and an "efficiency" that
+> was mathematically always 83.33%. Both were replaced during the December 2026
+> audit. This version describes the current code.
 
-This script runs **4 different multi-turbine scenarios** to compare:
-- Different turbine sizes (same wind)
-- Different wind speeds (same size)  
-- Optimized balanced configuration
-- Worst case (maximum variation)
+## What it does
+Runs **four wind-farm configurations** through the same physics model
+(`matlab/lib/turbine_model.m`) and compares them:
 
-Then it generates **3 professional comparison graphs** ready for your blog/report.
+| # | Scenario | What varies |
+|---|---|---|
+| 1 | Different sizes | Rotor diameter 0.4–1.0 m, same 5 m/s wind |
+| 2 | Different winds | Wind 3–7.5 m/s, same 0.7 m rotor |
+| 3 | Matched turbines | Nothing — four identical turbines |
+| 4 | Worst case | Diameter 0.3–1.2 m **and** wind 2–8 m/s |
 
----
-
-## How to Run
-
-1. Save `advanced_analysis_multiturbine.m` in your MATLAB folder
-2. Open MATLAB
-3. Type: `advanced_analysis_multiturbine`
-4. Press Enter
-
-**Runtime:** About 10-15 seconds
-
----
-
-## Outputs You'll Get
-
-### **Graphs (3 files):**
-1. **scenario_comparison.png** - 4-panel chart comparing all scenarios
-2. **power_vs_rpm_detailed.png** - Detailed RPM analysis
-3. **stability_heatmap.png** - Visual stability comparison
-
-### **Console Output:**
-- Statistics for each scenario
-- Comparative analysis
-- Recommendations summary
-
----
-
-## What to Do With the Results
-
-### **For Your Blog (Week 4 post):**
-1. Use the blog post I wrote: `blog_post_week4_advanced_analysis.md`
-2. Insert the 3 graphs where marked
-3. Copy the statistical results from MATLAB console
-4. Publish
-
-### **For Your Report:**
-- All 3 graphs are report-ready
-- Console output has your numerical results
-- Shows systematic engineering analysis
-
-### **For Next Steps (Simulink):**
-- The "Optimized" scenario parameters are your baseline
-- Stability scores tell you how good your control needs to be
-- Power variation data sets your converter requirements
-
----
-
-## Understanding the Results
-
-**Stability Score (0-100):**
-- 80-100: Excellent (minimal regulation needed)
-- 60-79: Good (moderate regulation)
-- 40-59: Fair (significant regulation required)
-- Below 40: Poor (major grid management needed)
-
-**Power Variation:**
-- Under 20%: Easy to manage
-- 20-50%: Moderate challenge
-- 50-100%: Difficult
-- Over 100%: Requires sophisticated control
-
-**Efficiency:**
-- Above 65%: Good for small-scale wind
-- 55-65%: Average
-- Below 55%: Needs optimization
-
----
-
-## Customization (Optional)
-
-Want to test your own scenario? Add it to the script:
-
+## How to run
+From the repository root in MATLAB:
 ```matlab
-% After Scenario 4, add:
-fprintf('\nSCENARIO 5: My Custom Test\n');
-
-scenario5_turbines = [
-    0.5, 4, 5;     % Turbine 1: diameter, TSR, wind speed
-    0.7, 4, 5;     % Turbine 2
-    0.9, 4, 5;     % Turbine 3
-    1.1, 4, 5;     % Turbine 4
-];
-
-[power5, rpm5, stats5] = simulate_scenario(scenario5_turbines, 'My Custom Test');
+run('matlab/advanced_analysis_multiturbine.m')
 ```
+Runtime is a few seconds. Results are identical on every run (fixed random seed).
 
-Then add it to the comparison plots.
+## Outputs
+| File | Content |
+|---|---|
+| `images/scenario_comparison.png` | Imbalance, grid power, grid fluctuation and voltage spread per scenario |
+| `images/power_vs_rpm_detailed.png` | Simulated points and model curve for every turbine in every scenario |
+| `images/stability_heatmap.png` | All metrics normalised to the worst scenario (1 = worst) |
+| `results/scenario_summary.csv` | All metrics in one table |
 
----
+## Metrics (see `matlab/lib/farm_metrics.m`)
+| Metric | Meaning | Research problem |
+|---|---|---|
+| Power imbalance (%) | How unequal the turbines' average outputs are: std ÷ mean of turbine means | 1 — power discrepancy |
+| Bus voltage spread (V) | Highest minus lowest mean turbine voltage | 2 — voltage instability |
+| Grid fluctuation, CV (%) | How much total power varies over time: std ÷ mean of total power | Grid stability |
+| Max ramp (W/s) | Largest step change in total power | Grid stability |
+| Efficiency (%) | Electrical energy out ÷ wind energy available | 3 — inefficiency |
 
-## This Completes Week 4-6 Tasks
+With a constant power coefficient (Cp = 0.35) and generator efficiency (0.80),
+efficiency is ≈ 28% in every scenario — it is a design assumption, not a result,
+so it is reported but not used to rank scenarios.
 
-✅ Advanced Analysis  
-✅ Power vs RPM correlation studies  
-✅ Multi-turbine analysis  
-✅ Professional visualizations  
-✅ Quantified problems  
-✅ Solution requirements identified  
+## How to read the results
+- Matched turbines remove **imbalance** almost entirely.
+- Grid **fluctuation** is similar in every scenario, because it is driven mainly by
+  the wind gusts that all turbines share. Differences between scenarios are within
+  run-to-run variation, so the script deliberately does not name a "steadiest" one.
+- The worst case delivers the most power (its largest turbine is in 8 m/s wind)
+  but has by far the highest imbalance and ramp rate.
 
-**Next:** Simulink Modelling (Weeks 5-7)
+## Adding your own scenario
+Add an entry to `cfg.scenarios` in `matlab/project_config.m`. Each row of
+`turbines` is `[diameter_m, TSR, mean_wind_m_per_s]`:
+```matlab
+cfg.scenarios(end+1).name = 'My test';
+cfg.scenarios(end).turbines = [0.5 4 5; 0.7 4 5; 0.9 4 5; 1.1 4 5];
+```
+All charts, the heatmap and the summary table pick it up automatically.

@@ -43,6 +43,29 @@ classdef test_metrics < matlab.unittest.TestCase
             tc.verifyEqual(m.efficiency_pct, 28, 'AbsTol', 1e-12);
         end
 
+        function modelEfficiencyEqualsCpTimesEta(tc)
+            % Through the real model: when every turbine is above cut-in,
+            % efficiency must equal Cp x eta_gen exactly.
+            cfg = project_config();
+            v   = 5 + rand(2, 10);                      % 5-6 m/s, always above cut-in
+            out = turbine_model([0.5; 1.0], [4; 4], v, cfg.phys);
+            m   = farm_metrics(out.P_elec, out.P_wind, out.voltage, 1);
+            tc.verifyEqual(m.efficiency_pct, 100 * cfg.phys.Cp * cfg.phys.eta_gen, 'AbsTol', 1e-9);
+        end
+
+        function modelEfficiencyDropsBelowCutIn(tc)
+            cfg = project_config();
+            v   = [5 5 5 1 1 1];                        % half the time below cut-in
+            out = turbine_model(1.0, 4, v, cfg.phys);
+            m   = farm_metrics(out.P_elec, out.P_wind, out.voltage, 1);
+            tc.verifyLessThan(m.efficiency_pct, 100 * cfg.phys.Cp * cfg.phys.eta_gen);
+        end
+
+        function singleSampleGivesNaNRamp(tc)
+            m = farm_metrics([1; 2], [10; 20], [1; 1], 1);
+            tc.verifyTrue(isnan(m.max_ramp_Wps));
+        end
+
         function energyUsesTrapezoidRule(tc)
             P = [0 2 4];                           % area of the triangle-ish shape = 4 J
             m = farm_metrics(P, 10 * P + 1, ones(1, 3), 1);

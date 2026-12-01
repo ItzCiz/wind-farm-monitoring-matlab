@@ -70,6 +70,18 @@ classdef test_turbine_model < matlab.unittest.TestCase
             tc.verifyError(@() turbine_model(0, 4, 5, tc.cfg.phys),  'MATLAB:validators:mustBePositive');
         end
 
+        function rejectsMismatchedSizes(tc)
+            tc.verifyError(@() turbine_model([0.5; 1], [3; 4; 5], 5, tc.cfg.phys), 'turbine_model:sizeMismatch');
+            tc.verifyError(@() turbine_model([0.5; 1], [3; 4], ones(3, 5), tc.cfg.phys), 'turbine_model:sizeMismatch');
+        end
+
+        function scalarDiameterWithSeveralTsrHasConsistentSizes(tc)
+            out = turbine_model(0.8, [3; 5], [4 6 8], tc.cfg.phys);
+            tc.verifySize(out.P_elec, [2 3]);
+            tc.verifySize(out.current, [2 3]);
+            tc.verifyEqual(out.voltage .* out.current, out.P_elec, 'RelTol', 1e-12);
+        end
+
         function rejectsNegativeWindSpeed(tc)
             tc.verifyError(@() turbine_model(1, 4, -2, tc.cfg.phys), 'MATLAB:validators:mustBeNonnegative');
         end
