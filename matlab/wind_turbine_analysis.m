@@ -69,9 +69,7 @@ r2_fit   = 1 - sum(residual.^2) / sum((power - mean(power)).^2);
 
 style_axes(ax, 'RPM', 'Power (W)', 'Power vs RPM');
 legend(ax, 'Location', 'northwest');
-text(ax, 0.98, 0.04, sprintf('Pearson r = %.3f\nQuadratic fit R^2 = %.3f', r, r2_fit), ...
-    'Units', 'normalized', 'HorizontalAlignment', 'right', 'VerticalAlignment', 'bottom', ...
-    'Color', 'k', 'FontSize', 11, 'BackgroundColor', 'w', 'EdgeColor', [0.6 0.6 0.6]);
+subtitle(ax, sprintf('Pearson r = %.3f  |  quadratic fit R^2 = %.3f', r, r2_fit));
 save_figure(fig2, cfg.path.images, 'plot2_rpm_vs_power.png');
 
 %% 4. Plot 3: current vs voltage, coloured by power
@@ -105,7 +103,7 @@ yline(ax, 100, 'k:', 'LineWidth', 1, 'DisplayName', 'Rated current');
 style_axes(ax, 'Time (s)', sprintf('Current utilisation (%% of %.1f A rating)', I_rated), ...
     'Current Utilisation Over Time');
 ylim(ax, [0 max(105, ceil(max(utilisation)))]);
-legend(ax, 'Location', 'best');
+legend(ax, 'Location', 'southoutside', 'Orientation', 'horizontal');
 save_figure(fig4, cfg.path.images, 'plot4_current_utilisation.png');
 
 %% 6. Statistical summary

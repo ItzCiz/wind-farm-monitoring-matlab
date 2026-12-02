@@ -72,7 +72,7 @@ for k = 1:size(panels, 1)
 end
 eff = [stats.efficiency_pct];
 sgtitle(fig1, sprintf(['Multi-Turbine Scenario Comparison  ' ...
-    '(efficiency %.1f-%.1f%%, set mainly by Cp x generator efficiency)'], ...
+    '(efficiency %.2f-%.2f%%, set mainly by Cp x generator efficiency)'], ...
     min(eff), max(eff)), 'FontWeight', 'bold');
 save_figure(fig1, cfg.path.images, 'scenario_comparison.png');
 
@@ -98,7 +98,7 @@ for s = 1:num_scenarios
             'DisplayName', sprintf('T%d: D=%.1f m, v=%.1f m/s', i, spec(i, 1), spec(i, 3)));
     end
     style_axes(ax, 'RPM', 'Electrical power (W)', sprintf('Scenario %d: %s', s, names{s}));
-    legend(ax, 'Location', 'northwest', 'FontSize', 8);
+    legend(ax, 'Location', 'southoutside', 'NumColumns', 2, 'FontSize', 8);
 end
 sgtitle(fig2, 'Power vs RPM by Scenario (dots = simulation, dashed = model curve)', 'FontWeight', 'bold');
 save_figure(fig2, cfg.path.images, 'power_vs_rpm_detailed.png');

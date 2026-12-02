@@ -59,9 +59,8 @@ for i = 1:num_turbines
     style_axes(ax, 'Time (s)', 'Electrical power (W)', farm(i).name);
     xlim(ax, [t(1) t(end)]);
     ylim(ax, [0 y_max]);
-    text(ax, 0.02, 0.95, sprintf('Mean: %.2f W\nRPM (mean wind): %.0f', ...
-        m.turbine_mean_W(i), rpm_nominal(i)), 'Units', 'normalized', ...
-        'VerticalAlignment', 'top', 'FontSize', 9, 'BackgroundColor', 'w', 'EdgeColor', [0.6 0.6 0.6]);
+    subtitle(ax, sprintf('Mean: %.2f W  |  RPM at mean wind: %.0f', ...
+        m.turbine_mean_W(i), rpm_nominal(i)));
 end
 sgtitle(fig1, 'Individual Turbine Power Output', 'FontWeight', 'bold');
 save_figure(fig1, cfg.path.images, 'multi_turbine_individual.png');

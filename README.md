@@ -1,54 +1,143 @@
-# IoT-Based Wind Energy Monitoring System (Final-Year Project)
+# Wind Farm Monitoring and Analysis: MATLAB Simulation
 
-## Overview
-MATLAB and Simulink study of small wind turbines feeding a shared grid, with results published to a ThingSpeak cloud dashboard. Final-year project for PDE3823 (BEng Computer Systems Engineering, Middlesex University London).
+A MATLAB simulation of small wind turbines sharing one DC bus. It measures how mismatched turbines affect power balance, bus voltage and output stability, and includes a script for sending the results to a ThingSpeak dashboard.
 
-## Objectives
-- Analyse how rotor speed relates to electrical power using a turbine/motor dataset.
-- Simulate several mismatched turbines (different diameter, tip-speed ratio and wind speed) feeding one grid.
-- Compare scenarios and their effect on output stability.
-- Send per-turbine and total power to an IoT dashboard.
+This was my final-year project for BEng Computer Systems Engineering at Middlesex University London (2026). After submitting it I audited my own code, found serious modelling errors, and rebuilt the analysis on standard wind-turbine physics with automated tests. [What I corrected](#what-i-corrected-after-submission) lists the changes.
 
-## Technologies Used
-MATLAB, Simulink, ThingSpeak (`thingSpeakWrite`), CSV datasets.
+**This is a simulation only.** No turbine, sensor or microcontroller was used.
 
-## System Architecture
-1. `wind_turbine_analysis.m` loads `sample_motor_dataset.csv` (time, voltage, current, RPM, power) and produces the core plots.
-2. `multi_turbine_simulation.m` models four turbines with different characteristics and aggregates their output.
-3. `advanced_analysis_multiturbine.m` runs four scenarios: different sizes, different wind speeds, balanced, worst case.
-4. `simulink/wind_farm_demo.slx` is the Simulink model of the farm.
-5. `thingspeak_upload.m` writes four turbine powers, the total and a stability value to six ThingSpeak fields every 16 seconds.
-
-## Features
-- Time-series, RPM-vs-power, voltage-vs-current and efficiency plots
-- Individual, stacked and total multi-turbine output plots
-- Scenario comparison and stability heat map
-- Cloud dashboard upload
-
-## Implementation
-This is a simulation project: the dataset is simulated and the ThingSpeak script publishes simulated values. No microcontroller firmware (for example ESP32 or INA219 code) was found among the project files.
-
-## Results
-![RPM vs power](images/plot2_rpm_vs_power.png)
 ![Scenario comparison](images/scenario_comparison.png)
 
-Other figures are in `images/`; the report, presentation, poster and weekly blog posts are in `documentation/`.
+## The problem
 
-> Not re-run during the November 2026 portfolio audit (no MATLAB on the audit machine). Behaviour described here is taken from the source code and project documents.
+When several small turbines feed one DC bus, three questions matter:
 
-## Project Structure
-`matlab/`, `simulink/`, `datasets/`, `images/`, `documentation/`.
+1. **Power imbalance:** how unequal are the turbines' outputs?
+2. **Voltage mismatch:** how far apart are their generator voltages?
+3. **Conversion efficiency:** how much of the wind's energy becomes electricity?
 
-## Installation and Setup
-MATLAB with Simulink. For the upload script, create a ThingSpeak channel with six fields, put your channel ID in the script and set the environment variable `THINGSPEAK_WRITE_KEY` to your write API key. The key is deliberately not stored in the code.
+The project aims to put a number on each, and to compare different turbine configurations using the same model.
 
-## How to Run
-Open MATLAB in `matlab/` with the CSV files on the path and run a script by name, e.g. `wind_turbine_analysis`.
+## Results
 
-## Future Improvements
-Real sensor hardware feeding the same dashboard, measured rather than simulated data, a parameterised Simulink model.
+Four configurations of four turbines, 60 seconds each, fixed random seed:
 
-## Skills Demonstrated
-MATLAB scripting and plotting, Simulink modelling, data analysis, IoT cloud integration, technical reporting.
+| Scenario | Imbalance | Mean grid power | Fluctuation over time | Largest ramp | Voltage spread |
+|---|---|---|---|---|---|
+| Different sizes, same wind | 66.2% | 38.2 W | 32.6% | 21.6 W/s | 4.97 V |
+| Same size, different winds | 89.5% | 51.7 W | 33.3% | 30.4 W/s | 4.66 V |
+| Matched turbines | 0.7% | 18.9 W | 37.2% | 11.0 W/s | 0.04 V |
+| Worst case (size and wind vary) | 147.0% | 132.8 W | 37.5% | 89.7 W/s | 3.34 V |
 
-Author: Muhammad Cezanne Niyaz
+- **Matching the turbines almost removes imbalance and voltage spread.**
+- **It does not steady the total output.** Fluctuation is similar in every scenario, because the model gives all the turbines the same gust. The differences between scenarios are within random variation, so I don't rank them.
+- **Efficiency is an assumption here, not a finding.** It is about 28% everywhere, because it follows from the chosen power coefficient (0.35) and generator efficiency (0.80).
+
+![Power against RPM](images/power_vs_rpm_detailed.png)
+
+## How it works
+
+```text
+project_config.m ──► wind_profile ──► turbine_model ──► farm_metrics ──► figures, CSV
+ (all parameters)     wind speed       power, RPM,       imbalance,            │
+                                       voltage, current  ramp, spread          ▼
+                                                                     thingspeak_upload
+                                                                     (optional dashboard)
+
+sample_motor_dataset.csv ──► wind_turbine_analysis ──► figures, CSV   (separate exercise)
+```
+
+| Step | Equation |
+|---|---|
+| Wind speed | mean × (1 + shared gust + independent turbulence) |
+| Power in the wind | P = ½ ρ A v³ |
+| Electrical power | P × Cp × generator efficiency, zero below 2.5 m/s |
+| Rotor speed | RPM = 60 v TSR / (π D) |
+| Voltage and current | V = k × RPM, I = P / V |
+
+Imbalance is the standard deviation of the turbines' mean powers divided by their average. Fluctuation is the same calculation applied to total power over time.
+
+## Running it
+
+You need MATLAB R2022a or newer. No toolboxes are needed for the analysis.
+
+From the repository folder:
+
+```matlab
+run('matlab/run_all.m')     % all three analyses: figures go to images/, CSVs to results/
+runtests('tests')           % the test suite
+```
+
+To try other turbines, edit `matlab/project_config.m`.
+
+### ThingSpeak dashboard (optional)
+
+This needs MATLAB's ThingSpeak support and a channel with six fields. Run the analysis first, then:
+
+```matlab
+setenv('THINGSPEAK_WRITE_KEY',  'your write key')
+setenv('THINGSPEAK_CHANNEL_ID', 'your channel number')
+run('matlab/thingspeak_upload.m')     % about 20 minutes
+```
+
+Keys are read from environment variables and are never stored in the code. The original upload script was used with a live channel during the project. **This rewritten version has not yet been tested against one.**
+
+## Testing
+
+The suite has 33 tests, and all of them pass in MATLAB R2026b. They cover:
+
+- hand-calculated RPM and power values
+- power scaling with wind speed cubed and diameter squared
+- output never exceeding the Betz limit
+- the metric definitions and input validation
+- each analysis script running from start to finish, with repeatable results
+
+The tests show that the code implements the model correctly. They do not show that the model matches a real turbine, which would need measured data.
+
+## What I corrected after submission
+
+| As submitted | Problem | Now |
+|---|---|---|
+| System efficiency of 80–85% | The formula cancelled out to 83.33% for any input | Electrical energy out ÷ wind energy in |
+| Power depended only on wind speed | Rotor size had no effect, and one turbine produced 1 W from 0.35 W of wind | P = ½ ρ A v³ with a power coefficient |
+| "Stability metric" of 98.4 | It was total power × 12 | Fluctuation and ramp rate of total power |
+| Best and worst scenarios | The names were fixed text | Calculated from the results |
+| Single-turbine "efficiency" | It was current ÷ 0.8 A | Labelled as current utilisation |
+| MATLAB and Simulink "validated" each other | Both used the same typed-in numbers | No longer claimed |
+| Different results on every run | No random seed | Fixed seed |
+
+The main lesson was that code can run cleanly and draw convincing charts while its results mean nothing. I now test calculations against hand-worked values and physical limits.
+
+## Limitations
+
+- The power coefficient is constant, so tip-speed ratio affects RPM and voltage but not power.
+- There is no rated-power limit, generator dynamics, wake effects, or DC-DC converter model.
+- The single-turbine dataset is synthetic and its current behaves unrealistically. See [datasets/README.md](datasets/README.md).
+- The Simulink model is a simple diagram with four constant inputs, kept as submitted. See [simulink/README.md](simulink/README.md).
+
+## Possible next steps
+
+- Make the power coefficient depend on tip-speed ratio
+- Drive the Simulink model with the simulated wind
+- Model DC-DC converters on the bus
+- Compare the model with measurements from a real turbine
+
+## Repository layout
+
+```text
+matlab/          analysis scripts, run_all.m and project_config.m
+matlab/lib/      turbine model, metrics and plotting helpers
+tests/           unit and end-to-end tests
+datasets/        synthetic single-turbine dataset
+simulink/        Simulink model, as submitted
+images/          generated figures
+documentation/   notes on the scenario analysis
+```
+
+## Author
+
+Muhammad Cezanne Niyaz
+
+I used Claude, an AI assistant, during the original project for the dataset and some of the MATLAB code, and again for the audit, corrections and tests.
+
+Released under the [MIT License](LICENSE).
