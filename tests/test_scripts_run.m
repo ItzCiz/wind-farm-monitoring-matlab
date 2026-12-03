@@ -90,6 +90,11 @@ classdef test_scripts_run < matlab.unittest.TestCase
             tc.verifyEqual(S.Scenario(imb == max(imb)), "Worst case");
             % Efficiency can never exceed Cp x eta_gen = 28 %
             tc.verifyLessThanOrEqual(S.Efficiency_pct, 28 + 1e-9);
+            % Averaged over many runs, matched turbines fluctuate least and the
+            % worst case most (equal turbines average out turbulence better)
+            cv = S.GridCVmean_pct;
+            tc.verifyEqual(S.Scenario(cv == min(cv)), "Matched turbines");
+            tc.verifyEqual(S.Scenario(cv == max(cv)), "Worst case");
         end
     end
 end

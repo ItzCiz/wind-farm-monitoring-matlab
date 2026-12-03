@@ -55,12 +55,29 @@ for s = 1:num_scenarios
     fprintf('  Efficiency:             %.1f %%\n\n', m.efficiency_pct);
 end
 
-%% 2. Scenario comparison chart
+%% 2. Average grid fluctuation over many random runs
+% One 60 s run is too short to compare fluctuation between scenarios: the random
+% turbulence changes the answer from run to run. So each scenario is repeated
+% and the average is used in the charts and conclusions below.
+num_runs = cfg.wind.num_runs;
+cv_runs  = zeros(num_runs, num_scenarios);
+for s = 1:num_scenarios
+    spec = scenarios(s).turbines;
+    for k = 1:num_runs
+        v   = wind_profile(spec(:, 3), t, cfg.wind);
+        out = turbine_model(spec(:, 1), spec(:, 2), v, cfg.phys);
+        m   = farm_metrics(out.P_elec, out.P_wind, out.voltage, cfg.wind.dt);
+        cv_runs(k, s) = m.grid_cv_pct;
+    end
+end
+cv_mean = mean(cv_runs, 1);
+
+%% 3. Scenario comparison chart
 fig1 = new_figure('Scenario comparison', [1400 900]);
 panels = { ...
     [stats.imbalance_pct],    'Power imbalance (%)',          'Imbalance between turbines'; ...
     [stats.grid_mean_W],      'Mean grid power (W)',          'Total grid power'; ...
-    [stats.grid_cv_pct],      'Grid fluctuation, CV (%)',     'Fluctuation of total power'; ...
+    cv_mean,                  'Grid fluctuation, CV (%)',     sprintf('Fluctuation of total power (mean of %d runs)', num_runs); ...
     [stats.voltage_spread_V], 'Bus voltage spread (V)',       'Voltage mismatch on the bus'};
 bar_color = [0.00 0.45 0.74];
 for k = 1:size(panels, 1)
@@ -76,7 +93,7 @@ sgtitle(fig1, sprintf(['Multi-Turbine Scenario Comparison  ' ...
     min(eff), max(eff)), 'FontWeight', 'bold');
 save_figure(fig1, cfg.path.images, 'scenario_comparison.png');
 
-%% 3. Power vs RPM for every scenario, with the model curve
+%% 4. Power vs RPM for every scenario, with the model curve
 % Each turbine follows its own curve P(v) and RPM(v). The dashed line shows
 % the model prediction for that turbine as wind speed varies, so the
 % scatter can be read against physics rather than a fitted polynomial.
@@ -103,11 +120,11 @@ end
 sgtitle(fig2, 'Power vs RPM by Scenario (dots = simulation, dashed = model curve)', 'FontWeight', 'bold');
 save_figure(fig2, cfg.path.images, 'power_vs_rpm_detailed.png');
 
-%% 4. Stability heatmap
+%% 5. Stability heatmap
 % Every column is "higher = worse", normalised to the worst scenario (= 1),
 % so one colour scale reads the same way across all metrics.
-metric_names = {'Power imbalance', 'Grid fluctuation (CV)', 'Max ramp rate', 'Bus voltage spread'};
-M = [[stats.imbalance_pct]', [stats.grid_cv_pct]', [stats.max_ramp_Wps]', [stats.voltage_spread_V]'];
+metric_names = {'Power imbalance', 'Grid fluctuation (mean CV)', 'Max ramp rate', 'Bus voltage spread'};
+M = [[stats.imbalance_pct]', cv_mean', [stats.max_ramp_Wps]', [stats.voltage_spread_V]'];
 M_norm = M ./ max(M, [], 1);
 
 fig3 = new_figure('Stability heatmap', [1000 650]);
@@ -130,29 +147,37 @@ for r = 1:num_scenarios
 end
 save_figure(fig3, cfg.path.images, 'stability_heatmap.png');
 
-%% 5. Conclusions - computed from the results, never hard-coded
+%% 6. Conclusions - computed from the results, never hard-coded
 imb  = [stats.imbalance_pct];
 gcv  = [stats.grid_cv_pct];
 pmw  = [stats.grid_mean_W];
 [~, most_balanced]  = min(imb);
 [~, least_balanced] = max(imb);
 [~, highest_output] = max(pmw);
+[~, steadiest]      = min(cv_mean);
 
 fprintf('=== CONCLUSIONS (computed) ===\n\n');
 fprintf('Most balanced turbines:  %s (imbalance %.1f%%)\n', names{most_balanced},  imb(most_balanced));
 fprintf('Least balanced turbines: %s (imbalance %.1f%%)\n', names{least_balanced}, imb(least_balanced));
 fprintf('Highest grid output:     %s (%.2f W)\n', names{highest_output}, pmw(highest_output));
-% No "steadiest scenario" is named: the grid CV differences between scenarios
-% are within run-to-run random variation, so ranking them would be misleading.
-fprintf('Grid fluctuation:        %.1f%% to %.1f%% in all scenarios (differences are\n', min(gcv), max(gcv));
-fprintf('                         within run-to-run variation, so no scenario is ranked)\n');
-fprintf(['Note: matching turbines removes imbalance, but total-power fluctuation is\n' ...
-         'driven mainly by the wind itself (all turbines share the same gusts).\n']);
+fprintf('Steadiest on average:    %s (mean CV %.1f%% over %d runs)\n', ...
+    names{steadiest}, cv_mean(steadiest), num_runs);
+fprintf('\nAverage grid fluctuation over %d runs:\n', num_runs);
+for s = 1:num_scenarios
+    fprintf('  %-18s %.1f%% (std %.1f)', names{s}, cv_mean(s), std(cv_runs(:, s)));
+    if s ~= steadiest
+        fprintf('  - %s was steadier in %.0f%% of runs', names{steadiest}, ...
+            100 * mean(cv_runs(:, steadiest) < cv_runs(:, s)));
+    end
+    fprintf('\n');
+end
+fprintf(['Most of the fluctuation comes from the gust shared by all turbines. Independent\n' ...
+         'turbulence averages out better when the turbines are equal, so matching helps a little.\n']);
 
-%% 6. Save summary table
-summary = table(names', imb', pmw', gcv', [stats.max_ramp_Wps]', [stats.voltage_spread_V]', ...
+%% 7. Save summary table
+summary = table(names', imb', pmw', gcv', cv_mean', [stats.max_ramp_Wps]', [stats.voltage_spread_V]', ...
     [stats.efficiency_pct]', 'VariableNames', {'Scenario', 'Imbalance_pct', 'GridMean_W', ...
-    'GridCV_pct', 'MaxRamp_Wps', 'VoltageSpread_V', 'Efficiency_pct'});
+    'GridCV_pct', 'GridCVmean_pct', 'MaxRamp_Wps', 'VoltageSpread_V', 'Efficiency_pct'});
 summary_file = fullfile(cfg.path.results, 'scenario_summary.csv');
 writetable(summary, summary_file);
 fprintf('\nSummary saved: %s\n', summary_file);

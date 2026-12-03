@@ -38,6 +38,7 @@ function cfg = project_config()
     cfg.wind.gust_amp = 0.15;   % gust amplitude as a fraction of mean wind
     cfg.wind.gust_T   = 60;     % gust period [s]
     cfg.wind.TI       = 0.10;   % turbulence intensity (std / mean)
+    cfg.wind.num_runs = 1000;   % repeats used to average grid fluctuation per scenario
 
     % ---------------------------------------------------------------------
     % Single-turbine dataset analysis
