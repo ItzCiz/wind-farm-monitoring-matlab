@@ -20,17 +20,17 @@ The project aims to put a number on each, and to compare different turbine confi
 
 ## Results
 
-Four configurations of four turbines, 60 seconds each, fixed random seed:
+Four configurations of four turbines, 60 seconds each, with a fixed random seed. Fluctuation is the average of 1,000 runs, because a single run varies too much to compare fairly. The other columns come from one run.
 
-| Scenario | Imbalance | Mean grid power | Fluctuation over time | Largest ramp | Voltage spread |
+| Scenario | Imbalance | Mean grid power | Average fluctuation | Largest ramp | Voltage spread |
 |---|---|---|---|---|---|
-| Different sizes, same wind | 66.2% | 38.2 W | 32.6% | 21.6 W/s | 4.97 V |
-| Same size, different winds | 89.5% | 51.7 W | 33.3% | 30.4 W/s | 4.66 V |
-| Matched turbines | 0.7% | 18.9 W | 37.2% | 11.0 W/s | 0.04 V |
-| Worst case (size and wind vary) | 147.0% | 132.8 W | 37.5% | 89.7 W/s | 3.34 V |
+| Different sizes, same wind | 66.2% | 38.2 W | 34.9% | 21.6 W/s | 4.97 V |
+| Same size, different winds | 89.5% | 51.7 W | 36.0% | 30.4 W/s | 4.66 V |
+| Matched turbines | 0.7% | 18.9 W | 33.7% | 11.0 W/s | 0.04 V |
+| Worst case (size and wind vary) | 147.0% | 132.8 W | 38.7% | 89.7 W/s | 3.34 V |
 
 - **Matching the turbines almost removes imbalance and voltage spread.**
-- **It does not steady the total output.** Fluctuation is similar in every scenario, because the model gives all the turbines the same gust. The differences between scenarios are within random variation, so I don't rank them.
+- **It steadies the total output only a little.** Most of the fluctuation comes from the gust that all the turbines share, and matching can't remove that. Random turbulence does average out better across equal turbines, so the matched farm was steadier than the worst case in 93% of runs, and steadier than the other two in 66% and 79%.
 - **Efficiency is an assumption here, not a finding.** It is about 28% everywhere, because it follows from the chosen power coefficient (0.35) and generator efficiency (0.80).
 
 ![Power against RPM](images/power_vs_rpm_detailed.png)

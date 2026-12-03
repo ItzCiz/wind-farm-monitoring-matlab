@@ -21,7 +21,8 @@ From the repository root in MATLAB:
 ```matlab
 run('matlab/advanced_analysis_multiturbine.m')
 ```
-Runtime is a few seconds. Results are identical on every run (fixed random seed).
+It simulates each scenario 1,000 times to average the grid fluctuation, so it can
+take up to a minute. Results are identical on every run (fixed random seed).
 
 ## Outputs
 | File | Content |
@@ -36,7 +37,7 @@ Runtime is a few seconds. Results are identical on every run (fixed random seed)
 |---|---|---|
 | Power imbalance (%) | How unequal the turbines' average outputs are: std ÷ mean of turbine means | 1 — power discrepancy |
 | Bus voltage spread (V) | Highest minus lowest mean turbine voltage | 2 — voltage instability |
-| Grid fluctuation, CV (%) | How much total power varies over time: std ÷ mean of total power | Grid stability |
+| Grid fluctuation, CV (%) | How much total power varies over time: std ÷ mean of total power. The charts use the average of 1,000 runs | Grid stability |
 | Max ramp (W/s) | Largest step change in total power | Grid stability |
 | Efficiency (%) | Electrical energy out ÷ wind energy available | 3 — inefficiency |
 
@@ -46,9 +47,11 @@ so it is reported but not used to rank scenarios.
 
 ## How to read the results
 - Matched turbines remove **imbalance** almost entirely.
-- Grid **fluctuation** is similar in every scenario, because it is driven mainly by
-  the wind gusts that all turbines share. Differences between scenarios are within
-  run-to-run variation, so the script deliberately does not name a "steadiest" one.
+- Matching lowers grid **fluctuation** only a little: 33.7% on average, against 34.9%
+  (different sizes), 36.0% (different winds) and 38.7% (worst case). Most of it comes
+  from the gusts that all turbines share. Independent turbulence averages out better
+  when the turbines are equal.
+- A single run can show a different order, which is why the script averages 1,000.
 - The worst case delivers the most power (its largest turbine is in 8 m/s wind)
   but has by far the highest imbalance and ramp rate.
 
