@@ -138,6 +138,6 @@ documentation/   notes on the scenario analysis
 
 Muhammad Cezanne Niyaz
 
-I used Claude, an AI assistant, during the original project for the dataset and some of the MATLAB code, and again for the audit, corrections and tests.
+I used Claude, an AI assistant, during the original project for the dataset and for bug fixes in the MATLAB code.
 
 Released under the [MIT License](LICENSE).
